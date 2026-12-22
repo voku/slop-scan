@@ -610,7 +610,7 @@ final class PhpRulePortFacts
             }
         }
 
-        if ($statusKey === null || $statusValue === null || $payloadKeys === []) {
+        if ($statusKey === null || $payloadKeys === []) {
             return null;
         }
 

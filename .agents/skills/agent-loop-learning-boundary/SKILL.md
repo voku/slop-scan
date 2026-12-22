@@ -1,219 +1,115 @@
 ---
 name: agent-loop-learning-boundary
 description: Handle reusable knowledge that surfaces during a task, record honest Recall outcomes, close the governed Run learning decision, and keep findings separate from reviewed durable guidance.
+metadata:
+  author: Lars Moelleken <lars@moelleken.org>
 ---
 
 # Agent Loop Learning Boundary
 
-Use this skill after implementation and review, before a governed close, when the
-Run must record its learning outcome. The task may have produced reusable
-findings, a follow-up, or no durable learning at all.
+**Trigger Anchor:** Post-implementation / pre-close learning disposition -> log truthful Recall outcomes, validate Learning root, record Run learning decision (`findings_recorded`, `no_durable_learning`, or `follow_up_required`), never treat raw findings as approved guidance.
 
-The boundary is simple: **findings are not durable memory.** A Run learning
-close-out records what happened; it does not approve future guidance.
-
-`ctx` may provide historical evidence for a finding, but it is not another
-memory system. Treat ctx hits as raw local session material until inspected and
-checked against current repository evidence.
-
-## Fast Path
-
-First resolve repository-owned paths instead of guessing them:
-
-```bash
-vendor/bin/agent-loop init paths --format=json
-```
-
-After actual implementation and validation, complete the Recall outcome draft and
-append it through the Loop wrapper. The wrapper resolves the configured Learning
-root automatically:
-
-```bash
-vendor/bin/agent-loop recall log-outcome \
-  --draft <recall-root>/<task-id>/recall-log.draft.json \
-  --by <actor> \
-  --commit <sha>
-```
-
-Then record the governed **Run learning decision**:
-
-```bash
-vendor/bin/agent-loop workflow learn <task-id> \
-  --status findings_recorded|no_durable_learning|follow_up_required \
-  --by <actor> \
-  --reason "<bounded reason>"
-```
-
-In the governed workflow, Recall is compiled by `workflow approve`, not by
-`workflow plan`. `workflow plan` only creates or revises candidate Contract
-intent. The Recall draft therefore exists only after Recall has actually been
-compiled for the task.
-
-Validate the configured learning root:
-
-```bash
-vendor/bin/agent-loop learn validate
-```
-
-Neither `recall log-outcome` nor `workflow learn` approves durable guidance.
-`workflow close --status done` requires the Run learning decision to be present.
-
-## The Boundary Rule
+## Core Boundary
 
 ```text
-finding -> proposal -> reviewed decision -> durable guidance
+Finding (raw observation)
+  -> Proposal (structured candidate)
+  -> Reviewed Decision (named human/governed authority)
+  -> Durable Guidance (active rules / constraints)
 ```
 
-Each arrow is a gate:
+Findings are **not** durable memory. A Run learning close-out records what happened; it does not approve future rules or alter guidance without a reviewed decision.
 
-- A **finding** is an evidence-backed observation from work. It is not a rule.
-- A **proposal** is a structured candidate derived from one or more findings. It
-  is still not a rule.
-- A **reviewed decision** requires the owning learning workflow and a named human
-  actor where approval is required.
-- Durable guidance becomes authoritative only after that governed handoff.
+## Learning Disposition Table
 
-Closing a Run does not promote a finding. `review blindspots`, Session
-checkpoints, Recall compilation, and prompt construction do not promote anything
-either.
+| Situation | Status | Command Template | Required Arguments |
+|---|---|---|---|
+| Reusable lesson discovered | `findings_recorded` | `vendor/bin/agent-loop workflow learn <task-id> --finding <id> --by <actor>` | `--finding <id>`, `--by` |
+| One-off fix / already known | `no_durable_learning` | `vendor/bin/agent-loop workflow learn <task-id> --status no_durable_learning --by <actor> [--reason <why>]` | `--status`, `--by`; `--reason` while review observations exist |
+| Out-of-scope follow-up | `follow_up_required` | `vendor/bin/agent-loop workflow learn <task-id> --follow-up <ref> --by <actor>` | `--follow-up <ref>`, `--by` |
 
-## When Findings Were Recorded
+`--finding` and `--follow-up` already state the decision. `--reason` is optional context: do not write a sentence to say nothing durable was learned. The one exception: `no_durable_learning` while passing reviews recorded observations needs a reason that says why they need no durable Learning.
 
-If the task produced one or more durable-learning candidates, make the Recall
-outcome truthful, validate the Learning root, and reference the resulting finding
-IDs in the Run decision:
+## Fast Path Sequence
 
+1. **Recall Close-out:** Log the compiled draft so Recall records the selected guidance as machine evidence. Add outcome rows only for guidance you actually judged; an untouched sparse draft is valid when nothing notable happened. A `helpful` row needs `attribution`: `seen_before_decision` is `false` when you first opened the guidance while filling the draft, and `also_prescribed_by` lists the task prompt, Contract, skill, template, Constraint, or repository docs that already prescribed the same decision (`[]` only if nothing else did). Honest `false`/non-empty answers are valid evidence; do not tune them toward attribution. If `finish` reports `learning_maintenance`, a relevant LearningNote was withheld for evidence drift in files you touched: review it with the named command and republish or retire it only through the Learning owner. Its `note_scope` and `matching_note_scope` (the entries that matched your files) are review context: the withheld note is not active guidance, and its scope entries are not changes this task must make.
+   ```bash
+   vendor/bin/agent-loop recall log-outcome \
+     --draft <recall-root>/<task-id>/recall-log.draft.json \
+     --by <actor> \
+     --commit <sha>
+   ```
+2. **Validate Learning Root:**
+   ```bash
+   vendor/bin/agent-loop learn validate
+   ```
+3. **Evaluate Reusable Learning, Then Record the Decision:** Before choosing the Learning disposition, decide whether the run exposed an evidence-backed reusable lesson. Finding creation stays sparse, but this evaluation is not optional.
+   - First read the observations that passing reviews recorded: `review_observations` in `vendor/bin/agent-loop pipeline status <task-id> --format=json`, also projected under `learning_disposition` in the `finish` JSON. While any exist, capture the reusable ones as Findings and/or link the issue that tracks the rest with a follow-up reference. `no_durable_learning` stays allowed only with a reason that says why they need no durable Learning (`finish --learning-reason <text>`, `workflow learn --reason <text>`).
+   - Reusable lesson: capture it through the Learning owner with the governed Run's session, then reference the resulting Finding. `finish` and `workflow learn` accept only a validated Finding whose task and session match the Run; without `--session` the owner stores `manual:<finding-id>` and both refuse the Finding for this Run. A captured Finding stays a candidate until a human validates it; when the human's validated conclusion is already known at finish time, `finish` records it with the Run's session instead, from one aligned set of `--finding-observation`, `--finding-hypothesis`, `--finding-conclusion`, `--finding-confidence` and `--finding-sensitivity`.
+   - A Finding's scope decides where Recall later offers the lesson. `finish --finding-*` gives it the Contract scope, where the fix happened. When the lesson applies elsewhere, capture it with `--scope <where it applies>` (repeatable; the directory when sibling files must receive it).
+     ```bash
+     vendor/bin/agent-loop workflow status <task-id> --details --format=json  # session id: manifest.references.session.session_id
+     vendor/bin/agent-loop learn capture \
+       --task <task-id> \
+       --session <session-id> \
+       --by <actor> \
+       --observation "<what happened>" \
+       --hypothesis "<why it happened>" \
+       --evidence "<where it was observed>" \
+       --scope <where the lesson applies>
+     ```
+     The captured Finding is a candidate, and `workflow learn` refuses a candidate. Ask the human to confirm the conclusion, then run both commands, the first under the name of that human. Without an answer, record `follow_up_required` with a reference instead.
+     ```bash
+     vendor/bin/agent-loop learn finding-transition <finding-id> validated \
+       --by <human> \
+       --conclusion "<what they confirmed>"
+
+     vendor/bin/agent-loop workflow learn <task-id> \
+       --finding <finding-id> \
+       --by <actor>
+     ```
+   - Concrete out-of-scope work remains: record `follow_up_required` with its real reference.
+   - No reusable lesson and no follow-up: explicitly record `no_durable_learning` (add `--reason <why>` while review observations exist):
+     ```bash
+     vendor/bin/agent-loop workflow learn <task-id> \
+       --status no_durable_learning \
+       --by <actor>
+     ```
+
+   Do not choose `no_durable_learning` merely to make the Run complete.
+
+4. **Optional Post-Close Work:** After `findings_recorded`, a complete `finish` lists optional post-close work in `optional_follow_ups`. Its `finding_classify` entry names the Findings Learning still offers to classify: run its `command_template` for each one with the `agent-learning-consumer` skill. Its `learning_note` entry names Findings classified `ADD_LEARNING_NOTE`, for `agent-learning-note`. The Run is already complete, and neither step approves guidance.
+
+### Bad vs Good Learning Disposition
+
+### Bad
+Self-approving a finding into durable guidance to bypass human review:
 ```bash
-vendor/bin/agent-loop recall log-outcome \
-  --draft <recall-root>/<task-id>/recall-log.draft.json \
-  --by <actor> \
-  --commit <sha>
+# Pretending a raw task observation is instantly an approved rule
+vendor/bin/agent-loop workflow learn TASK-1 --status findings_recorded --by self --reason "I learned this so it is now a rule"
+```
 
-vendor/bin/agent-loop learn validate
-
-vendor/bin/agent-loop workflow learn <task-id> \
+### Good
+Separating task close-out from durable promotion:
+```bash
+# A human confirmed the conclusion and the Finding is validated; now record it for the task Run
+vendor/bin/agent-loop workflow learn TASK-1 \
   --status findings_recorded \
-  --finding <finding-id> \
-  --by <actor> \
-  --reason "<what was learned and where the evidence lives>"
+  --finding finding.TASK-1.001 \
+  --by model-agent \
+  --reason "Discovered that Docker container names require explicit prefixing on host."
 ```
 
-If the host repository uses the proposal pipeline, validate the candidate with
-the owning `learn` CLI rather than editing approval state by hand:
+## Guidance & Memory Commands
 
-```bash
-vendor/bin/agent-loop learn proposal-validate \
-  --proposal <learning-root>/proposals/candidate/proposal.001.json
-```
+- **Evaluate Drift:** `vendor/bin/agent-loop learn guidance-evaluate` (read-only audit of existing guidance).
+- **Memory Queue:** `vendor/bin/agent-loop memory review --file=MEMORY.md` (inspect candidates without modifying durable memory).
+- **Proposal Validation:** `vendor/bin/agent-loop learn proposal-validate --proposal <path>` (structural schema check).
 
-When a proposal genuinely requires approval, the approving actor must be the
-real named human gate required by that command. Do not invent a self-approval to
-keep automation moving.
+## Validation Check
 
-## When There Is No Durable Learning
-
-A local fix that teaches nothing reusable does **not** justify a manufactured
-finding. It still requires an explicit Run learning decision:
-
-```bash
-vendor/bin/agent-loop workflow learn <task-id> \
-  --status no_durable_learning \
-  --by <actor> \
-  --reason "The evidence was task-local and adds no reusable guidance."
-```
-
-Use `no_durable_learning` when, for example:
-
-- the behavior is one-off or entirely local;
-- the reusable rule already exists in authoritative guidance;
-- the observation depends on transient repository state;
-- no evidence-backed recurring pattern emerged.
-
-Do not interpret “no durable learning” as permission to skip the workflow learning
-close-out entirely.
-
-## Follow-up Required
-
-If the Run uncovered a concrete learning or ownership action that cannot safely be
-completed inside the current Contract, record the real reference rather than
-silently widening scope:
-
-```bash
-vendor/bin/agent-loop workflow learn <task-id> \
-  --status follow_up_required \
-  --follow-up <issue-or-task-ref> \
-  --by <actor> \
-  --reason "<why this cannot be closed as an in-scope finding>"
-```
-
-## ctx Evidence Handoff
-
-When a ctx result materially supports, challenges, or explains a finding, record
-it as bounded `agent_history_reference` evidence when the Learning schema supports
-that evidence type. Inspect the referenced event/session first, retain only the
-necessary identifiers and summary, and never copy raw transcripts or
-secret-shaped strings into findings.
-
-## Guidance Evaluation
-
-When existing learning guidance may have drifted, evaluate it read-only:
-
-```bash
-vendor/bin/agent-loop learn guidance-evaluate
-```
-
-This does not create findings, modify proposals, or approve durable guidance.
-
-## MEMORY.md Promotion
-
-If the repository maintains a `MEMORY.md` promotion queue:
-
-```bash
-vendor/bin/agent-loop memory review --file=MEMORY.md
-```
-
-This reports promotion candidates. It does not edit `MEMORY.md` or approve them.
-Do not place raw task output, Session logs, or unreviewed proposals into durable
-memory.
-
-## What These Commands Do Not Do
-
-- None of the deterministic `learn`, `recall`, `memory`, or `review` commands is
-  evidence that implementation succeeded merely because it ran.
-- Recall outcome logging does not create or approve durable rules.
-- Run learning close-out does not promote proposals.
-- Blind-spot review does not promote learning.
-- Memory review does not edit durable memory.
-
-## Skill Boundary
-
-This skill owns:
-
-- honest Recall outcome logging after the work was actually exercised;
-- the required governed Run learning decision before close;
-- the distinction between findings, proposals, reviewed decisions, and durable guidance;
-- choosing `findings_recorded`, `no_durable_learning`, or `follow_up_required` from evidence rather than ceremony.
-
-This skill does not own:
-
-- starting a task (see `agent-loop-task-start`);
-- progress/checkpoints during implementation (see `agent-loop-task-progress`);
-- engineering review and final close (see `agent-loop-review-close`);
-- Recall-specific CLI semantics (see the installed `agent-recall-consumer` skill);
-- developing `agent-loop` itself (see `agent-learning` in this repository).
-
-## Validation
-
-Before close:
-
-- the Recall outcome reflects actual application/use rather than default optimism;
-- `vendor/bin/agent-loop learn validate` exits successfully;
-- exactly one truthful Run learning decision exists for the current close-out state;
-- no proposal or durable memory entry was self-approved merely to satisfy the workflow.
-
-## Example Triggers
-
-- "Capture what we learned from this task."
-- "Record no durable learning and close cleanly."
-- "This should become portable guidance."
-- "Is this finding ready for a proposal?"
+Before `workflow close --status done`:
+- Recall selection events are logged for the compilation; guidance outcomes exist only for items actually judged.
+- `vendor/bin/agent-loop learn validate` exits with code 0.
+- Exactly one truthful Run learning decision is recorded.
+- No synthetic human approvals or unreviewed promotions were fabricated.

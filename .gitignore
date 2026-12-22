@@ -20,6 +20,7 @@ autoresearch.ideas.md
 .agent-loop/runs/
 .agent-loop/sessions/
 .agent-loop/edit/
+.agent-loop/dream/
 .agent-loop/risks/
 .agent-loop/tool-inventory.json
 .agent-loop/learning/history/

@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+- Require `voku/simple-php-code-parser` ^0.22.18. Findings are unchanged: JSON reports from 0.22.8 and 0.22.18 are byte-identical for this repository and for a 5,261-file dependency tree.
+- Updated the development workflow to `voku/agent-loop` ^0.23.0, which removed the `agent-loop init` command used by `composer run agent-loop:install`.
+
 ## 0.1.15 - 2026-10-03
 
 - Stabilized `php.weakened-tests` false-positive boundaries (issue #69): only unconditional top-level PHPUnit `markTestSkipped()` / `markTestIncomplete()` calls and Pest `->skip()` with no argument, a string message or literal `true` count as skipped (`->todo()` still does); PHPUnit `assert*` / `expectException*` calls count only on `$this`, `self` or `static` receivers; Codeception actor `assert*` evidence is preserved explicitly.
