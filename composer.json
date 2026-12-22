@@ -6,14 +6,14 @@
         "php": "^8.3",
         "nikic/php-parser": "^5.8",
         "symfony/console": "^7.4",
-        "voku/simple-php-code-parser": "^0.22.8",
+        "voku/simple-php-code-parser": "^0.22.18",
         "helgesverre/toon": "^3.2"
     },
     "require-dev": {
         "infection/infection": "^0.35.0",
         "phpstan/phpstan": "^2.2.8",
         "phpunit/phpunit": "^12.5",
-        "voku/agent-loop": "^0.20.0"
+        "voku/agent-loop": "^0.23.0"
     },
     "license": "MIT",
     "authors": [
@@ -51,7 +51,12 @@
         "test:php": "phpunit tests",
         "scan:self": "php bin/slop-scan.php scan . --github",
         "scan:php:self": "php bin/slop-scan.php scan . --github",
-        "agent-loop:install": "agent-loop init install-assets --agent=all",
+        "agent-loop:install": [
+            "agent-loop setup install-assets --agent=codex",
+            "agent-loop setup install-assets --agent=claude",
+            "agent-loop setup install-assets --agent=copilot",
+            "agent-loop setup install-assets --agent=antigravity"
+        ],
         "agent-loop:map": "agent-loop map build --paths=src,tests,bin",
         "agent-loop:board": "agent-loop board summary",
         "agent-loop:verify": [

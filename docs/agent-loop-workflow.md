@@ -20,7 +20,8 @@ regenerable state is deliberate:
 | `.agent-loop/map/` | no | generated symbol index and search index |
 | `.agent-loop/recall/` | no | compiled per-task briefing artifacts |
 | `.agent-loop/runs/`, `sessions/`, `edit/` | no | run-local working memory |
-| `.agent-map/` | no | PHPStan cache written by `map build` |
+| `.agent-loop/dream/` | no | preview state written by the session hooks |
+| `.agent-map/` | no | cache left by older versions; 0.23 no longer writes it |
 
 ## Commands
 
@@ -30,14 +31,19 @@ Bootstrap once per checkout:
 composer run agent-loop:install
 ```
 
-That runs `init install-assets --agent=all`, which projects the agent-loop
-skills and subagents into `.codex/`, `.claude/`, `.github/` and `.agents/`, and
-registers the repository-local Claude hooks in `.claude/settings.json`. Those
+That runs `setup install-assets` for Codex, Claude, Copilot and Antigravity,
+which projects the agent-loop skills and subagents into `.codex/`, `.claude/`,
+`.github/` and `.agents/`. It also maintains a managed instruction block in
+`AGENTS.md` and `GEMINI.md`; text outside the block is left alone. The
 projections are tracked so agents can read them without a Composer install; run
-the command again after upgrading `voku/agent-loop`.
+the command again after upgrading `voku/agent-loop`, and review the diff.
+
+Hosts are listed one by one because `--agent=all` also creates Cursor, Gemini
+and OpenCode directories. Executable hooks are no longer registered by this
+command; that needs an explicit `--with-hooks`.
 
 Build the symbol map **with explicit paths**. An unscoped `map build` also
-indexes generated PHP under `build/` and takes about twenty times as long:
+indexes generated PHP under `build/`:
 
 ```bash
 composer run agent-loop:map
@@ -67,9 +73,13 @@ vendor/bin/agent-loop workflow plan SLOP-2 \
   --validation "composer run test" \
   --validation "composer run scan:self"
 
-vendor/bin/agent-loop workflow approve SLOP-2 --by "$(git config user.name)"
+vendor/bin/agent-loop workflow approve SLOP-2 --revision <n> \
+  --contract-sha256 <sha256> --by "$(git config user.name)"
 vendor/bin/agent-loop workflow context SLOP-2
 ```
+
+`workflow plan` prints the exact `approve` command with the revision and digest
+filled in. Approval is a human decision; an agent should stop there and ask.
 
 Adding a rule almost always touches `src/Fact/`, `src/DefaultRegistry.php` and
 `src/Support/ScanCache.php` as well as `src/Rule/`. Put all of it in `--scope`
@@ -86,7 +96,7 @@ vendor/bin/agent-loop session validation record SLOP-2 \
 vendor/bin/agent-loop review blindspots SLOP-2
 vendor/bin/agent-loop review code SLOP-2
 vendor/bin/agent-loop workflow report SLOP-2 --changed-file <path> ...
-vendor/bin/agent-loop workflow learn SLOP-2 --status findings_recorded --by "..." --reason "..."
+vendor/bin/agent-loop workflow learn SLOP-2 --finding <id> --by "..." --reason "..."
 vendor/bin/agent-loop verify --task-id=SLOP-2
 vendor/bin/agent-loop workflow close SLOP-2 --status done
 ```
@@ -95,8 +105,9 @@ Read `--contract-revision` off `workflow status`; do not assume `1`. Evidence
 recorded against a superseded revision does not satisfy the close gate, and the
 gate names the command rather than the revision when it refuses.
 
-Note that `board` subcommands require `--option=value`, while `workflow`
-subcommands also accept `--option value`.
+Use `--status no_durable_learning` instead of `--finding <id>` when the task
+taught nothing reusable. Both `board` and `workflow` subcommands accept
+`--option=value` and `--option value`.
 
 ## The board
 
