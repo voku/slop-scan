@@ -1,10 +1,60 @@
 {
-    "version": 1,
+    "version": 3,
     "kind": "subagents",
     "agent": "claude",
+    "required_capabilities": [
+        "subagent-projection"
+    ],
     "entries": [
-        "agent-loop-code-reviewer.md",
-        "agent-loop-investigator.md",
-        "agent-loop-surgical-builder.md"
+        {
+            "target": "agent-loop-blindspot-reviewer.md",
+            "source_id": "voku/agent-loop:subagent:agent-loop-blindspot-reviewer",
+            "semantic_owner": "voku/agent-loop",
+            "source_path": null,
+            "source_reference": "resources/subagents/agent-loop-blindspot-reviewer.md",
+            "source_sha256": "sha256:27d1cfc450ae1b49487181c9d21b89222b2fdddf21470dffc6d800772f227998",
+            "representation_sha256": "sha256:01349c80167a9b46be009f6f3c690d2cce3151a5d2d34ae9419f35f1f79bf446",
+            "adopted": false
+        },
+        {
+            "target": "agent-loop-code-reviewer.md",
+            "source_id": "voku/agent-loop:subagent:agent-loop-code-reviewer",
+            "semantic_owner": "voku/agent-loop",
+            "source_path": null,
+            "source_reference": "resources/subagents/agent-loop-code-reviewer.md",
+            "source_sha256": "sha256:29e58edb7cb1b7b8b0b608093f15225b2a507cf35a89ada195d6ce6081f82237",
+            "representation_sha256": "sha256:04c4abca5cc2e3c7772c9a072edec13faa16ba8363c68723bc6d9188d1aab517",
+            "adopted": false
+        },
+        {
+            "target": "agent-loop-investigator.md",
+            "source_id": "voku/agent-loop:subagent:agent-loop-investigator",
+            "semantic_owner": "voku/agent-loop",
+            "source_path": null,
+            "source_reference": "resources/subagents/agent-loop-investigator.md",
+            "source_sha256": "sha256:a1a9176be0d97e02b05b8c476d5d23584a8e0d7e2f51477d8bed98e24884c178",
+            "representation_sha256": "sha256:ac46d9279b59046c388c806b8e10f2734b0bf684b08a432aa02a362dd2359562",
+            "adopted": false
+        },
+        {
+            "target": "agent-loop-solution-triager.md",
+            "source_id": "voku/agent-loop:subagent:agent-loop-solution-triager",
+            "semantic_owner": "voku/agent-loop",
+            "source_path": null,
+            "source_reference": "resources/subagents/agent-loop-solution-triager.md",
+            "source_sha256": "sha256:ef99c7257b5000b2e289fd527ebde7cafd8733d68b52b19cd4aa1e79e8111e54",
+            "representation_sha256": "sha256:9c3426069a0a3503c8a61f75c9323ff52808d7ad905a2a2c9eba10cedc38655e",
+            "adopted": false
+        },
+        {
+            "target": "agent-loop-surgical-builder.md",
+            "source_id": "voku/agent-loop:subagent:agent-loop-surgical-builder",
+            "semantic_owner": "voku/agent-loop",
+            "source_path": null,
+            "source_reference": "resources/subagents/agent-loop-surgical-builder.md",
+            "source_sha256": "sha256:a15a41b9a6cc2c4d97f8c1dd69b067cc29e4eeb8b277eecf8136ecc461bd2afb",
+            "representation_sha256": "sha256:57ff854e385573707b95e6ab201dfa83a23743595249af70d2535131a7474ce3",
+            "adopted": false
+        }
     ]
 }
