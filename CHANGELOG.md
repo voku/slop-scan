@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Fixed `vendor/bin/slop-scan.php` of a Composer installation, which ended with "Composer autoload file not found". Only the PHAR and a checkout worked.
 - Require `voku/simple-php-code-parser` ^0.22.18. Findings are unchanged: JSON reports from 0.22.8 and 0.22.18 are byte-identical for this repository and for a 5,261-file dependency tree.
 - Updated the development workflow to `voku/agent-loop` ^0.23.0, which removed the `agent-loop init` command used by `composer run agent-loop:install`.
 
