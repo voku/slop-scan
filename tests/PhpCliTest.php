@@ -3397,6 +3397,24 @@ MD);
         }
     }
 
+    public function testTheCommandRunsAsAnInstalledDependency(): void
+    {
+        $project = $this->makeFixture();
+        $package = $project . '/vendor/voku/slop-scan/bin';
+        self::assertTrue(mkdir($package, 0777, true));
+        self::assertTrue(copy(dirname(__DIR__) . '/bin/slop-scan.php', $package . '/slop-scan.php'));
+        file_put_contents($project . '/vendor/autoload.php', '<?php return require ' . var_export(dirname(__DIR__) . '/vendor/autoload.php', true) . ';');
+        // What Composer writes into vendor/bin.
+        mkdir($project . '/vendor/bin');
+        file_put_contents($project . '/vendor/bin/slop-scan.php', '<?php $GLOBALS["_composer_autoload_path"] = __DIR__ . "/../autoload.php"; return include __DIR__ . "/../voku/slop-scan/bin/slop-scan.php";');
+
+        foreach (['/vendor/bin/slop-scan.php', '/vendor/voku/slop-scan/bin/slop-scan.php'] as $command) {
+            exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($project . $command) . ' scan --help 2>&1', $output, $exitCode);
+            self::assertSame(0, $exitCode, implode("\n", $output));
+        }
+        $this->remove($project);
+    }
+
     /**
      * @param list<Finding> $findings findings to inspect
      * @return list<string> unique sorted rule IDs
